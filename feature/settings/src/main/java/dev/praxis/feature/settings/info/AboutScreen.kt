@@ -414,7 +414,7 @@ fun AboutScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "思行 · $versionName ($versionCode)",
+                    text = "$versionName（$versionCode）",
                     fontSize = 14.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     textAlign = TextAlign.Center,
@@ -468,24 +468,31 @@ fun AboutScreen(
                             blend = cardBlend,
                         ) {
                             MiuixNavigationItemWidget(
+                                title = "查看源码（GitHub）",
+                                description = "在 GitHub 上查看与参与开发",
+                                onClick = {
+                                    runCatching { uriHandler.openUri("https://github.com/sxdhhh/Praxis") }
+                                },
+                            )
+                            MiuixNavigationItemWidget(
+                                title = "交流群 977837130（QQ）",
+                                description = "反馈问题 / 获取新版本 / 交流使用",
+                                onClick = {
+                                    runCatching { uriHandler.openUri("https://qm.qq.com/q/977837130") }
+                                },
+                            )
+                            MiuixNavigationItemWidget(
+                                title = "作者：sxd",
+                                description = "https://github.com/sxdhhh",
+                                onClick = {
+                                    runCatching { uriHandler.openUri("https://github.com/sxdhhh") }
+                                },
+                            )
+                            MiuixNavigationItemWidget(
                                 title = "开源许可",
                                 description = "本应用依赖的开源项目与许可协议",
                                 onClick = {
                                     navigator.push(PraxisRoute.SettingsOpenSourceLicense)
-                                },
-                            )
-                            MiuixNavigationItemWidget(
-                                title = "设计参照",
-                                description = "壳与动效来自 apixiaoyuan，控件与底栏来自 InstallerX",
-                                onClick = {
-                                    navigator.push(PraxisRoute.SettingsOpenSourceLicense)
-                                },
-                            )
-                            MiuixNavigationItemWidget(
-                                title = "项目主页",
-                                description = "源码、问题反馈与更新日志",
-                                onClick = {
-                                    uriHandler.openUri("https://github.com/sxd91/Praxis")
                                 },
                             )
                         }
