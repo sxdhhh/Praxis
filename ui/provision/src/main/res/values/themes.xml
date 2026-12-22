@@ -19,7 +19,7 @@
   -->
 <resources>
 
-    <style name="ProvisionTheme" parent="@style/Theme.AppCompat.DayNight">
+    <style name="ProvisionTheme" parent="@style/MiuixProvisionBase">
         <item name="windowActionBar">false</item>
         <item name="windowActionBarOverlay">false</item>
         <item name="android:actionBarItemBackground">@android:color/transparent</item>
@@ -52,5 +52,179 @@
         <item name="android:actionBarItemBackground">@android:color/transparent</item>
         <item name="windowActionBarOverlay">true</item>
         <item name="bottomSheetStyle">@style/BottomSheetModalStyle</item>
+    </style>
+
+    <!--
+      fan.miuix 的 Theme.AppCompat.Light 被 androidx.appcompat:1.7.1 的同名主题覆盖，
+      导致其定义的 164 个 ?attr（primaryButtonBackground / buttonBackground / textColorButton 等）
+      在浅色下解析失败 → fan.appcompat.widget.Button 构造抛 UnsupportedOperationException。
+      这里把 fan.miuix Theme.AppCompat.Light + Theme.AppCompat + Theme.AppCompat.Dialog.Light
+      的属性全部搬到本地主题，不再依赖被覆盖的同名主题。
+    -->
+    <style name="MiuixProvisionBase" parent="@style/Theme.AppCompat.Light">
+        <item name="isLightTheme">true</item>
+        <item name="android:isLightTheme">true</item>
+        <item name="colorPrimary">@color/miuix_default_color_primary_light</item>
+        <item name="colorOnPrimary">@color/miuix_default_color_on_primary_light</item>
+        <item name="colorSecondary">@color/miuix_default_color_secondary_light</item>
+        <item name="colorOnSecondary">@color/miuix_default_color_on_secondary_light</item>
+        <item name="colorTertiary">@color/miuix_default_color_tertiary_light</item>
+        <item name="colorOnTertiary">@color/miuix_default_color_on_tertiary_light</item>
+        <item name="colorCaution">@color/miuix_default_color_caution_light</item>
+        <item name="colorCautionContainer">@color/miuix_default_color_caution_container_light</item>
+        <item name="colorOnCaution">@color/miuix_default_color_on_caution_light</item>
+        <item name="colorSurface">@color/miuix_default_color_surface_light</item>
+        <item name="colorSurfaceLow">@color/miuix_default_color_surface_low_light</item>
+        <item name="colorSurfaceMedium">@color/miuix_default_color_surface_medium_light</item>
+        <item name="colorSurfaceHigh">@color/miuix_default_color_surface_high_light</item>
+        <item name="colorSurfaceHighest">@color/miuix_default_color_surface_highest_light</item>
+        <item name="colorSurfaceContainer">@color/miuix_default_color_surface_container_light</item>
+        <item name="colorSurfaceContainerLow">@color/miuix_default_color_surface_container_low_light</item>
+        <item name="colorSurfaceContainerMedium">@color/miuix_default_color_surface_container_medium_light</item>
+        <item name="colorSurfaceContainerHigh">@color/miuix_default_color_surface_container_high_light</item>
+        <item name="colorMask">@color/miuix_default_color_mask_light</item>
+        <item name="colorOutline">@color/miuix_default_color_outline_light</item>
+        <item name="colorError">@color/miuix_default_color_error_light</item>
+        <item name="colorErrorContainer">@color/miuix_default_color_error_container_light</item>
+        <item name="colorOnError">@color/miuix_default_color_on_error_light</item>
+        <item name="colorDividerLine">@color/miuix_appcompat_divider_line_light</item>
+        <item name="miuixColorPrimary">@color/miuix_appcompat_primary_color_light</item>
+        <item name="windowContentMask">@color/miuix_appcompat_window_content_mask_light</item>
+        <item name="windowTranslucentStatus">transparentLight</item>
+        <item name="actionBarTitleColor">@color/miuix_appcompat_action_bar_title_text_light</item>
+        <item name="actionBarSubtitleColor">@color/miuix_appcompat_action_bar_subtitle_text_light</item>
+        <item name="actionBarBackground">@drawable/miuix_appcompat_action_bar_bg_light</item>
+        <item name="actionBarStackBackground">@drawable/miuix_appcompat_action_bar_stack_bg_light</item>
+        <item name="actionBarSplitBackground">@drawable/miuix_appcompat_action_bar_split_bg_light</item>
+        <item name="actionBarExpandBackground">@drawable/miuix_appcompat_action_bar_split_bg_expanded_light</item>
+        <item name="actionbarSearchMaskColor">@color/miuix_appcompat_action_bar_search_mask_color_light</item>
+        <item name="actionbarOverlayMaskColorOled">@color/miuix_appcompat_action_bar_overlay_mask_color_oled_light</item>
+        <item name="actionBarButtonTextViewStyle">@style/Widget.ActionBarButtonText.Light</item>
+        <item name="actionBarAddSecretIcon">@drawable/miuix_action_icon_add_secret_light</item>
+        <item name="actionBarBlacklistIcon">@drawable/miuix_action_icon_blocklist_light</item>
+        <item name="actionBarCopyIcon">@drawable/miuix_action_icon_copy_light</item>
+        <item name="actionBarCutIcon">@drawable/miuix_action_icon_cut_light</item>
+        <item name="actionBarDeleteIcon">@drawable/miuix_action_icon_delete_light</item>
+        <item name="actionBarDiscardIcon">@drawable/miuix_action_icon_discard_light</item>
+        <item name="actionBarEditIcon">@drawable/miuix_action_icon_edit_light</item>
+        <item name="actionBarEditMessageIcon">@drawable/miuix_action_icon_edit_message_light</item>
+        <item name="actionBarFavoriteIcon">@drawable/miuix_action_icon_favorite_light</item>
+        <item name="actionBarMoveIcon">@drawable/miuix_action_icon_move_light</item>
+        <item name="actionBarNewIcon">@drawable/miuix_action_icon_new_light</item>
+        <item name="actionBarPasteIcon">@drawable/miuix_action_icon_paste_light</item>
+        <item name="actionBarPauseIcon">@drawable/miuix_action_icon_pause_light</item>
+        <item name="actionBarRefreshIcon">@drawable/miuix_action_icon_refresh_light</item>
+        <item name="actionBarRemoveBlacklistIcon">@drawable/miuix_action_icon_remove_blocklist_light</item>
+        <item name="actionBarRemoveSecretIcon">@drawable/miuix_action_icon_remove_secret_light</item>
+        <item name="actionBarRenameIcon">@drawable/miuix_action_icon_rename_light</item>
+        <item name="actionBarSaveIcon">@drawable/miuix_action_icon_save_light</item>
+        <item name="actionBarSearchIcon">@drawable/miuix_action_icon_search_light</item>
+        <item name="actionBarSendIcon">@drawable/miuix_action_icon_send_light</item>
+        <item name="actionBarSettingIcon">@drawable/miuix_action_icon_settings_light</item>
+        <item name="actionBarShareIcon">@drawable/miuix_action_icon_share_light</item>
+        <item name="actionBarStartIcon">@drawable/miuix_action_icon_play_light</item>
+        <item name="actionBarStickIcon">@drawable/miuix_action_icon_stick_light</item>
+        <item name="actionBarUnStickIcon">@drawable/miuix_action_icon_unstick_light</item>
+        <item name="actionBarUnfavoriteIcon">@drawable/miuix_action_icon_unfavorite_light</item>
+        <item name="actionBarUpdateIcon">@drawable/miuix_action_icon_update_light</item>
+        <item name="actionBarHomeAsUpIndicator">@drawable/miuix_appcompat_action_bar_back_light</item>
+        <item name="endActionMoreButtonIcon">@drawable/miuix_appcompat_action_mode_immersion_more_light</item>
+        <item name="actionBarTabTextExpandStyle">@style/Widget.ActionBar.TabText.Expand.Light</item>
+        <item name="actionBarTabTextSecondaryStyle">@style/TextAppearance.FilterSortTabView2.Light</item>
+        <item name="actionBarTabTextSecondaryExpandStyle">@style/TextAppearance.FilterSortTabView2.Light</item>
+        <item name="actionBarTabActivatedTextSecondaryStyle">@style/TextAppearance.FilterSortTabView2.Activated.Light</item>
+        <item name="actionBarTabActivatedTextSecondaryExpandStyle">@style/TextAppearance.FilterSortTabView2.Activated.Light</item>
+        <item name="android:actionModeSplitBackground">@drawable/miuix_appcompat_action_bar_split_bg_light</item>
+        <item name="actionModeTitleColor">@color/miuix_appcompat_action_mode_title_text_color_light</item>
+        <item name="actionModeButtonStyle">@style/Widget.ActionMode.ActionButton.Light</item>
+        <item name="actionModeCancelButtonStyle">@style/Widget.ActionMode.Button.Light</item>
+        <item name="actionModeConfirmButtonStyle">@style/Widget.ActionMode.Button.Light</item>
+        <item name="actionModeSelectButtonStyle">@style/Widget.ActionMode.Button.Dark</item>
+        <item name="actionModeOverflowButtonStyle">@style/Widget.ActionMode.ActionButton.Overflow.Light</item>
+        <item name="responsiveActionMenuViewStyle">@style/Widget.ResponsiveActionMenuView.Light</item>
+        <item name="textColorList">@color/miuix_appcompat_list_text_light</item>
+        <item name="textColorListSecondary">@color/miuix_appcompat_list_secondary_text_light</item>
+        <item name="textColorMenuListItem">@color/miuix_appcompat_menu_list_text_light</item>
+        <item name="textColorDialogListItem">@color/miuix_appcompat_dialog_list_text_light</item>
+        <item name="textColorDialogSingleChoiceItem">@color/miuix_appcompat_dialog_list_text_single_choice_light</item>
+        <item name="textColorButton">@color/miuix_appcompat_button_text_light</item>
+        <item name="primaryButtonTextColor">@color/miuix_appcompat_primary_button_text_color_light</item>
+        <item name="buttonBackground">@drawable/miuix_appcompat_default_btn_bg_light</item>
+        <item name="primaryButtonBackground">@drawable/miuix_appcompat_primary_btn_bg_light</item>
+        <item name="checkableButtonTextColorSingle">@color/miuix_appcompat_checkable_btn_text_color_light</item>
+        <item name="checkWidgetStrokeColor">@color/miuix_appcompat_checkbox_btn_stroke_color_light</item>
+        <item name="checkWidgetStrokeNormalAlpha">@integer/checkwidget_stroke_normal_alpha_light</item>
+        <item name="checkWidgetStrokeDisableAlpha">@integer/checkwidget_stroke_disable_alpha_light</item>
+        <item name="checkWidgetBackgroundNormalAlpha">@integer/checkwidget_background_normal_alpha_light</item>
+        <item name="checkWidgetBackgroundDisableAlpha">@integer/checkwidget_background_disable_alpha_light</item>
+        <item name="checkWidgetOnAlphaDrawableBackgroundColor">@color/miuix_appcompat_checkbox_btn_background_color_disabled_light</item>
+        <item name="checkWidgetDisableDrawableBackgroundColor">@color/miuix_appcompat_checkbox_btn_background_color_disabled_light</item>
+        <item name="checkBoxDrawable">@drawable/miuix_appcompat_btn_checkbox_light</item>
+        <item name="checkBoxOnDrawableForegroundColor">@color/miuix_appcompat_checkbox_btn_on_foreground_color_light</item>
+        <item name="checkBoxOnDrawableBackgroundColor">@color/miuix_appcompat_checkbox_btn_on_background_color_light</item>
+        <item name="radioButtonDrawable">@drawable/miuix_appcompat_btn_radio_light</item>
+        <item name="radioButtonOnDrawableForegroundColor">@color/miuix_appcompat_checkbox_btn_on_foreground_color_light</item>
+        <item name="radioButtonOnDrawableBackgroundColor">@color/miuix_appcompat_checkbox_btn_on_background_color_light</item>
+        <item name="editTextColor">@color/miuix_appcompat_edit_text_color_light</item>
+        <item name="editTextColorHint">@color/miuix_appcompat_edit_text_hint_color_light</item>
+        <item name="clearableEditTextIcon">@drawable/miuix_appcompat_edit_text_clear_btn_light</item>
+        <item name="filterSortTabView2Style">@style/Widget.FilterSortTabView2.Light</item>
+        <item name="itemPressEffectForeground">@drawable/miuix_appcompat_item_press_effect_fg_light</item>
+        <item name="listViewItemBackgroundColor">@color/miuix_appcompat_list_item_bg_color_light</item>
+        <item name="listMenuBackground">@drawable/miuix_appcompat_list_menu_bg_light</item>
+        <item name="scrollbarThumbVerticalBackgroundColor">@color/miuix_appcompat_scrollbar_thumb_vertical_bg_light</item>
+        <item name="arrowUpDownColor">@color/miuix_appcompat_arrow_right_fill_color_light</item>
+        <item name="hyperPopupMenuStyle">@style/Miuix.PopupMenu.Light</item>
+        <item name="immersionTextColor">@color/miuix_appcompat_immersion_text_light</item>
+        <item name="immersionWindowBackground">@drawable/miuix_appcompat_immersion_window_bg_light</item>
+        <item name="immersionButtonMoreBackground">@drawable/miuix_appcompat_action_mode_immersion_more_light</item>
+        <item name="spinnerTextColor">@color/miuix_appcompat_spinner_text_color_light</item>
+        <item name="spinnerForeground">@drawable/miuix_appcompat_spinner_fg_light</item>
+        <item name="spinnerBackground">@drawable/miuix_appcompat_spinner_bg_light</item>
+        <item name="spinnerArrowColor">@color/miuix_appcompat_spinner_arrow_color_light</item>
+        <item name="spinnerIntegratedTextColor">@color/miuix_appcompat_spinner_integrated_text_color_light</item>
+        <item name="spinnerDropDownItemTextColor">@color/miuix_appcompat_dialog_list_text_single_choice_light</item>
+        <item name="spinnerDropDownItemBackground">@drawable/miuix_appcompat_spinner_popup_item_bg_light</item>
+        <item name="textColorSpinnerDropdownSelector">@color/miuix_appcompat_spinner_dropdown_selector_text_color_light</item>
+        <item name="arrowPopupViewStyle">@style/Widget.ArrowPopupView</item>
+        <item name="guidePopupTextStyle">@style/Widget.GuidePopupText</item>
+        <item name="searchModeEditTextIcon">@drawable/miuix_appcompat_edit_text_search_light</item>
+        <item name="searchModeEditTextBackground">@drawable/miuix_appcompat_search_mode_edit_text_bg_light</item>
+        <item name="searchActionModeCancelTextColor">@color/miuix_appcompat_search_action_mode_cancel_text_color_light</item>
+        <item name="searchActionModeInputBackground">@drawable/miuix_appcompat_search_action_mode_input_bg_light</item>
+        <item name="searchActionModeEditTextHintColor">@color/miuix_appcompat_edit_text_search_hint_color_light</item>
+        <item name="navigatorSwitchIndicator">@drawable/miuix_appcompat_action_bar_navigator_switch_light</item>
+        <item name="hyperMenuMask">@drawable/miuix_appcompat_immersion_window_fg_light</item>
+        <item name="hyperMenuActionColor">@color/miuix_default_color_on_surface_light</item>
+        <item name="actionBarButtonIconViewStyle">@style/Widget.ActionBarButtonIcon</item>
+        <item name="actionBarExpandState">expand</item>
+        <item name="actionBarExpandTabBarStyle">@style/Widget.ActionBar.TabBar.Expand</item>
+        <item name="actionBarMaxSize">@dimen/miuix_appcompat_action_bar_max_height</item>
+        <item name="actionBarPaddingEnd">@dimen/miuix_appcompat_action_bar_horizontal_padding_end</item>
+        <item name="actionBarPaddingStart">@dimen/miuix_appcompat_action_bar_horizontal_padding_start</item>
+        <item name="actionBarResizable">true</item>
+        <item name="actionBarTabExpandStyle">@style/Widget.ActionBar.TabView.Expand</item>
+        <item name="actionEndMenuButtonIconViewStyle">@style/Widget.ActionEndMenuButtonIconStyle</item>
+        <item name="collapseSubtitleTheme">@style/CollapseSubtitleStyle</item>
+        <item name="collapseTitleTheme">@style/CollapseTitleStyle</item>
+        <item name="endActionButtonStyle">@style/Widget.EndActionButton</item>
+        <item name="expandSubtitleTheme">@style/ExpandSubtitleStyle</item>
+        <item name="expandTitleTheme">@style/ExpandTitleStyle</item>
+        <item name="immersionViewItemBackground">@drawable/miuix_appcompat_immersion_item_bg</item>
+        <item name="listMenuItemStyle">@style/Widget.ListMenuItem</item>
+        <item name="listViewItemBackground">@drawable/miuix_appcompat_list_item_bg</item>
+        <item name="radioButtonDrawableTouchAnimEnable">@bool/check_widget_anim_enable</item>
+        <item name="searchModeBackground">@drawable/miuix_appcompat_search_mode_bg</item>
+        <item name="windowSearchMask">@drawable/miuix_appcompat_window_search_mask</item>
+        <item name="dialogCheckBoxDrawableStart">?android:attr/listChoiceIndicatorMultiple</item>
+        <item name="dialogCommentTextAppearance">@style/TextAppearance.Comment</item>
+        <item name="dialogCommentTextColor">@color/miuix_appcompat_dialog_default_comment_text_color_light</item>
+        <item name="dialogListItemBackground">@drawable/miuix_appcompat_list_item_bg_dialog_light</item>
+        <item name="dialogListPreferredItemHeight">@dimen/miuix_appcompat_dialog_list_preferred_item_height</item>
+        <item name="dialogMessageTextColor">@color/miuix_appcompat_dialog_default_message_text_color_light</item>
+        <item name="dialogMultiChoiceListItemBackground">@drawable/miuix_appcompat_list_item_bg_multichoice_light</item>
+        <item name="dialogMultiChoiceListItemForeground">@drawable/miuix_appcompat_list_item_fg_multichoice_light</item>
+        <item name="dialogTitleTextColor">@color/miuix_appcompat_dialog_default_title_text_color_light</item>
+        <item name="popupMenuItemMaxLines">2</item>
     </style>
 </resources>
