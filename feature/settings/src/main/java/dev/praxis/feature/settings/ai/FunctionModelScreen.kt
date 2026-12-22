@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import dev.praxis.ui.widgets.MiuixNavigationItemWidget
 import dev.praxis.feature.settings.ImageGenTargetDialog
 import dev.praxis.core.data.settings.SettingsRepository
 import dev.praxis.core.model.settings.ApiProvider
@@ -239,16 +238,6 @@ fun FunctionModelRoute(
                     )
                 }
 
-                // ── 生图（IMAGE）──
-                //
-                // 文档 §7.1：这一行只是**入口**，点进去选完写回独立的
-                // `imagegen_target`，**不写** FunctionModelOverride ——
-                // 免得给「模型 → 服务商」的结构硬塞第三种语义。
-                MiuixNavigationItemWidget(
-                    title = FunctionSlot.IMAGE.title,
-                    description = imageGenTargetText(imageGenTarget),
-                    onClick = { imageTargetDialogVisible = true },
-                )
             }
         }
 
@@ -319,19 +308,6 @@ fun FunctionModelRoute(
     )
 }
 
-/**
- * 「生图」那一行的副标题：当前走的是哪条路。
- *
- * 三种状态都要说清（未选 / 本地 / 远端）：这一行是入口，副标题是唯一能让用户
- * 知道自己现在用的是什么的地方 —— 写「已配置」而不写具体哪个模型，等于什么都没说。
- */
-private fun imageGenTargetText(target: dev.praxis.core.imagegen.ImageGenTarget?): String =
-    when (target) {
-        null -> "未选择 —— 点这里选本地模型或自定义远端"
-        is dev.praxis.core.imagegen.ImageGenTarget.Local -> "本地模型 · " + target.modelId
-        is dev.praxis.core.imagegen.ImageGenTarget.Remote ->
-            "服务商 · " + target.provider + " / " + target.model
-    }
 
 /** 一个功能位：折叠头一行，展开后是编辑区。 */
 @Composable

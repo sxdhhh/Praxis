@@ -43,10 +43,7 @@ import dev.praxis.core.model.settings.ApiProvider
 import dev.praxis.core.model.settings.ModelProfileKind
 import dev.praxis.core.model.settings.ModelSettings
 import dev.praxis.ui.widgets.SettingsSectionHeader
-import dev.praxis.ui.navigation.LocalNavigator
-import dev.praxis.ui.navigation.PraxisRoute
 import dev.praxis.ui.widgets.MiuixBadge
-import dev.praxis.ui.widgets.MiuixNavigationItemWidget
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -688,28 +685,6 @@ fun ModelScreen(
         }
         }
 
-        // ── 网关入口（仅网关配置）────────────────────────────────────
-        //
-        // 文档 §9.1②：三块隐藏之后换成这一张卡片。它不是表单，只有一行入口 ——
-        // 用户要做的只是把账号配好，再回来选模型。
-        if (activeKind == ModelProfileKind.Gateway) {
-            item {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
-                    val navigator = LocalNavigator.current
-                    MiuixNavigationItemWidget(
-                        title = "网关入口",
-                        // 账号池要到 P1 才落地：这里如实说「还没有账号」，
-                        // 不显示一个假的 0 账号 · 0 提供商 · 0 模型。
-                        description = "还没有账号，点这里配置",
-                        onClick = { navigator.push(PraxisRoute.SettingsGateway) },
-                    )
-                }
-            }
-        }
 
         // ── 模型 ────────────────────────────────────────────────────
         item {
