@@ -218,6 +218,21 @@ object ChrootCommand {
             val hostTmp = File(env.rootfsDir.parentFile, HOST_TMP_DIR_NAME).absolutePath
             targets += hostTmp to "$root/tmp"
         }
+        // ── 手机共享存储（2026-12-27）──
+        //
+        // 与 proot 那边同一个开关、同一个宿主源路径，但这边是**真挂载**：
+        // 挂上就留在系统里，靠上面的 EXIT trap 卸。
+        //
+        // 与 proot 的差别：proot 的 `-b` 会自己造目标目录，`mount --bind`
+        // 不会 —— 目标不存在直接报 `No such file or directory`。所以
+        // 这里必须让 [Plan.mkdirs] 先建 `$root/sdcard`（buildPlan 统一
+        // 从 targets 生成 mkdirs，自动覆盖到）。
+        //
+        // 权限：chroot 路径是 root 在跑，`/storage/emulated/0` 对 root 可读
+        // （2026-12-27 真机实测 `ls` 正常）。不依赖 App 的「所有文件访问」授权。
+        if (env.mountSdcard && File(ProotCommand.SDCARD_HOST_PATH).isDirectory) {
+            targets += ProotCommand.SDCARD_HOST_PATH to "$root${ProotCommand.SDCARD_CONTAINER_PATH}"
+        }
         val mkdirs = targets.map { (_, container) -> listOf("mkdir", "-p", container) }
         val mounts = targets.map { (host, container) -> listOf("mount", "--bind", host, container) }
         val umounts = targets.map { (_, container) -> listOf("umount", container) }.reversed()

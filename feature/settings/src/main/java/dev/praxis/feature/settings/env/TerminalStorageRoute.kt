@@ -91,9 +91,16 @@ private fun rememberTerminalStorageStateOrThrow(
     val sharedTmp by repository.linuxSharedTmp.collectAsStateWithLifecycle(
         initialValue = state.sharedTmp,
     )
+    // 挂载手机存储：同一条数据流（DataStore 唯一真源）。
+    val mountSdcard by repository.linuxMountSdcard.collectAsStateWithLifecycle(
+        initialValue = state.mountSdcard,
+    )
     LaunchedEffect(sharedTmp) {
         // ViewModel 只是镜像，真源在 DataStore（见 syncSharedTmp 的 KDoc）。
         viewModel.syncSharedTmp(sharedTmp)
+    }
+    LaunchedEffect(mountSdcard) {
+        viewModel.syncMountSdcard(mountSdcard)
     }
 
     // 进页面自动统计一次。key 用 `state.installed`：
@@ -134,6 +141,11 @@ private fun rememberTerminalStorageStateOrThrow(
             // 同步回来 —— 表现为「点了开关又弹回去」。
             // 单写 DataStore 后由 Flow 驱动，时序只有一个方向。
             scope.launch { repository.setLinuxSharedTmp(enabled) }
+        },
+        // 挂载手机存储：与 sharedTmp 完全同一套单写 DataStore 的做法。
+        mountSdcard = mountSdcard,
+        onMountSdcardChange = { enabled ->
+            scope.launch { repository.setLinuxMountSdcard(enabled) }
         },
         keyboardLabels = keyboardLabels,
         onSaveKeyboardLabels = { next ->

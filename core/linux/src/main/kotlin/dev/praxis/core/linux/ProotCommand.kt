@@ -106,6 +106,36 @@ data class LinuxEnvironment(
      * 否则用户会看到“打开了但没生效”。
      */
     val sharedTmp: Boolean = false,
+    /**
+     * 是否把手机的共享存储（`/storage/emulated/0`）挂进容器。
+     *
+     * ## 两条路都能走，但权限来源不同
+     *
+     * | 模式 | 谁在读 | 权限从哪来 |
+     * |---|---|---|
+     * | proot | App 进程（uid 10xxx） | 「所有文件访问」（`MANAGE_EXTERNAL_STORAGE`） |
+     * | 真 root（chroot） | root | root 身份本身 |
+     *
+     * 2026-12-27 真机实测：`/storage/emulated/0` 是 FUSE 挂载（`/dev/fuse`，
+     * `user_id=0,group_id=0,allow_other`），目录权限位是 `drwxrws--- media_rw`。
+     * App 能以 `untrusted_app` 域读它，靠的是 AppOps 放行而不是 Unix 权限位
+     * —— 所以**没有**「所有文件访问」授权时，挂上去也只会得到 `Permission denied`，
+     * 与「没挂」看起来一样。
+     *
+     * ## 为什么容器内挂到 `/sdcard` 而不是 `/mnt/phone`
+     *
+     * `/sdcard` 是 Android 上人人认得的约定路径（Termux 也是 `~/storage/shared`
+     * 指向它）。用户进容器第一反应就是 `ls /sdcard`，挂到 `/mnt/phone`
+     * 会让他以为没挂上。
+     *
+     * ## 为什么不挂整个根路径
+     *
+     * 真机踩过：rootfs 位于宿主 `/` 之下（`/data/data/<pkg>/files/...`），
+     * 对它做 `mount --rbind /` 会形成**挂载环** —— 任何遍历都会无限递归，
+     * 设备直接卡死重启（2026-12-27 16:47 实测）。挂 `/storage/emulated/0`
+     * 这一层是安全的：它不在 rootfs 的祖先路径上。
+     */
+    val mountSdcard: Boolean = false,
 ) {
     /** `ubuntu.sources` 的位置（24.04 起的 deb822 格式）。换源只写这一个。 */
     val sourcesFile: String get() = "/etc/apt/sources.list.d/ubuntu.sources"
@@ -213,6 +243,15 @@ data class LinuxEnvironment(
          * 被挂进容器当 /tmp」。
          */
         const val HOST_TMP_DIR_NAME: String = "tmp-host"
+        /**
+         * 手机共享存储在宿主上的**真实挂载点**。
+         *
+         * 不用 `/sdcard`：它在 Android 上是符号链接（`/sdcard -> /storage/self/primary`），
+         * 再指到 `/storage/emulated/0`。链一层就多一个失败面，直接用最终路径。
+         */
+        const val SDCARD_HOST_PATH: String = "/storage/emulated/0"
+        /** 共享存储在容器内的挂载点（Android 通用约定，用户第一反应就是它）。 */
+        const val SDCARD_CONTAINER_PATH: String = "/sdcard"
     }
 }
 
@@ -444,6 +483,21 @@ object ProotCommand {
             if (hostTmp.isDirectory) {
                 args += bind(hostTmp.absolutePath, "/tmp")
             }
+        }
+        // ── 手机共享存储（2026-12-27 新增，由 [LinuxEnvironment.mountSdcard] 驱动）──
+        //
+        // 与 sharedTmp 同一处理方式：**收在 loginArgs 里**，不在各调用点拼
+        // extraBinds。这个开关会被设置页启动、AI 的 linux_exec、终端会话三处
+        // 入口读到，散出去必然漏一处（表现是「开了但某条路进去看不到」）。
+        //
+        // 目标路径取 `/sdcard`（Android 通用约定）。rootfs 里通常没有这个
+        // 目录，proot 的 `-b` 不要求目标存在（它会造），所以不必先 mkdir。
+        //
+        // ⚠️ 源路径用 `/storage/emulated/0` 而不是 `/sdcard`：后者在 Android
+        // 上常是个符号链接，proot 对「bind 一个 symlink」的处理在不同版本
+        // 上行为不一，直接用真实挂载点最稳。
+        if (env.mountSdcard && SDCARD_HOST_PATH.isDirectory) {
+            args += bind(SDCARD_HOST_PATH, SDCARD_CONTAINER_PATH)
         }
 
         extraBinds.forEach { spec ->

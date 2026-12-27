@@ -160,6 +160,12 @@ data class LinuxEnvUiState(
      */
     val sharedTmp: Boolean = false,
     /**
+     * 是否把手机共享存储（`/storage/emulated/0`）挂进容器到 `/sdcard`。
+     *
+     * 与 [sharedTmp] 同一条数据流：唯一真源是 DataStore，ViewModel 只是镜像。
+     */
+    val mountSdcard: Boolean = false,
+    /**
      * 真 root 模式（内核级 chroot）的探测结果。
      *
      * ## 为什么初值是 `NoRoot` 而不是 `null`
@@ -610,7 +616,12 @@ class LinuxEnvViewModel(
      * 启动时用的是**最新**的开关值。
      */
     private fun envFor(distro: LinuxDistro): LinuxEnvironment =
-        envFactory(distro).copy(sharedTmp = _state.value.sharedTmp)
+        envFactory(distro).copy(
+            sharedTmp = _state.value.sharedTmp,
+            // 同一个理由：这个开关也进启动参数（proot 的 -b / chroot 的
+            // mount --bind），必须每次构造时读最新值。
+            mountSdcard = _state.value.mountSdcard,
+        )
 
     /** 重新探测环境（幂等，页面进入时调一次）。 */
     /**
@@ -1067,6 +1078,26 @@ class LinuxEnvViewModel(
                 sharedTmp = enabled,
                 summary = if (it.running) {
                     "已设为" + (if (enabled) "开启" else "关闭") + "共享临时目录，需重启容器生效。"
+                } else {
+                    it.summary
+                },
+            )
+        }
+    }
+
+    /**
+     * 从持久层同步「挂载手机存储」开关。
+     *
+     * 与 [syncSharedTmp] 同一套单向数据流：UI 开关 → `repository.setLinuxMountSdcard`
+     * → Flow 发出 → 本方法。不在这里写 DataStore（会形成环）。
+     */
+    fun syncMountSdcard(enabled: Boolean) {
+        if (_state.value.mountSdcard == enabled) return
+        _state.update {
+            it.copy(
+                mountSdcard = enabled,
+                summary = if (it.running) {
+                    "已设为" + (if (enabled) "开启" else "关闭") + "挂载手机存储，需重启容器生效。"
                 } else {
                     it.summary
                 },

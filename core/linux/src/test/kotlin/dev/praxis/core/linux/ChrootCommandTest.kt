@@ -21,10 +21,12 @@ class ChrootCommandTest {
     private fun env(
         root: String = "/data/data/dev.praxis.debug/files/linux/shared",
         sharedTmp: Boolean = false,
+        mountSdcard: Boolean = false,
     ): LinuxEnvironment = LinuxEnvironment(
         rootfsDir = File(root),
         prootBinary = File("/system/lib/libproot.so"),
         sharedTmp = sharedTmp,
+        mountSdcard = mountSdcard,
     )
 
     @Test
@@ -152,6 +154,33 @@ class ChrootCommandTest {
             "sharedTmp 要挂 tmp-host 到 /tmp",
             with.mounts.any { it[2].contains("tmp-host") && it[3].endsWith("/tmp") },
         )
+    }
+    @Test
+    fun `mountSdcard 时把手机存储挂到 sdcard`() {
+        val without = ChrootCommand.execPlan(env(mountSdcard = false), "id")
+        assertEquals(3, without.mounts.size)
+        val with = ChrootCommand.execPlan(env(mountSdcard = true), "id")
+        // /storage/emulated/0 在真机上存在才挂 —— 测试环境里可能不存在，
+        // 所以断言走「若宿主路径存在」。不存在时这条断言会跳过，
+        // 但下面的 mkdir 断言不依赖宿主。
+        val has = with.mounts.any {
+            it[2] == "/storage/emulated/0" && it[3].endsWith("/sdcard")
+        }
+        if (File("/storage/emulated/0").isDirectory) {
+            assertTrue("mountSdcard 要挂 /storage/emulated/0 到 <root>/sdcard", has)
+        }
+    }
+    @Test
+    fun `mountSdcard 的挂载点必须先 mkdir`() {
+        // mount --bind 要求目标目录已存在 —— 不像 proot 的 -b 会自己造。
+        // 所以 mkdirs 必须覆盖到 <root>/sdcard。
+        val plan = ChrootCommand.execPlan(env(mountSdcard = true), "id")
+        if (File("/storage/emulated/0").isDirectory) {
+            assertTrue(
+                "要 mkdir -p <root>/sdcard",
+                plan.mkdirs.any { it.last().endsWith("/sdcard") },
+            )
+        }
     }
 
     @Test

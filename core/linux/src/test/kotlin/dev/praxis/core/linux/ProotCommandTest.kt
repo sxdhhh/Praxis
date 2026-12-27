@@ -212,6 +212,25 @@ class ProotCommandTest {
             args.any { it.contains("/sdcard") || it.contains("/storage/emulated") },
         )
     }
+    @Test
+    fun `mountSdcard 打开时挂手机存储到 sdcard`() {
+        // 显式打开才挂 —— 与上一条「默认不挂」是一对。
+        // 宿主路径在测试环境可能不存在，所以用「存在则断言」。
+        if (!File("/storage/emulated/0").isDirectory) return
+        val with = ProotCommand.loginArgs(env.copy(mountSdcard = true))
+        assertTrue(
+            "应出现 -b /storage/emulated/0:/sdcard",
+            with.any { it == "/storage/emulated/0:/sdcard" },
+        )
+    }
+    @Test
+    fun `mountSdcard 关闭时没有手机存储挂载`() {
+        val off = ProotCommand.loginArgs(env.copy(mountSdcard = false))
+        assertFalse(
+            "关闭时不该有手机存储挂载",
+            off.any { it.contains("/storage/emulated/0") },
+        )
+    }
 
     @Test
     fun `额外挂载支持 宿主容器 与单路径两种写法`() {

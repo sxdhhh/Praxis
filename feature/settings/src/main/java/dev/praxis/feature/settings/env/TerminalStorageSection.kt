@@ -324,6 +324,57 @@ private fun ResetConfirmDialog(
 }
 
 /**
+ * 「挂载手机存储」开关卡。
+ *
+ * ## 为什么说明里必须写「挂到 /sdcard」
+ *
+ * 这个开关不告诉用户挂到哪，他进容器第一件事就是猜路径 —— 猜 `~/sdcard`、
+ * 猜 `/mnt/sdcard`、猜 `/storage/emulated/0`，猜错就以为没挂上。
+ * 直接写明目标路径，一次到位。
+ *
+ * ## 为什么也写「重启生效」
+ *
+ * 与 [SharedTmpCard] 同一理由：它是 proot 的 `-b` / chroot 的
+ * `mount --bind` 启动参数，容器在跑时改不生效。
+ *
+ * ## 为什么提示「无 root 需要所有文件访问」
+ *
+ * proot 模式下读 `/storage/emulated/0` 靠的是 App 的「所有文件访问」
+ * （`MANAGE_EXTERNAL_STORAGE`）授权，不是 Unix 权限位 —— 没授权时
+ * 挂上去也只会 `Permission denied`，看起来和「没挂」一样。
+ * 把这条前提写出来，用户才知道该去开授权。
+ */
+@Composable
+internal fun MountSdcardCard(
+    enabled: Boolean,
+    running: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 12.dp),
+    ) {
+        Column {
+            MiuixSwitchWidget(
+                title = "挂载手机存储",
+                description = "把手机共享存储挂进容器，容器内路径 /sdcard",
+                checked = enabled,
+                onCheckedChange = onCheckedChange,
+            )
+            Text(
+                text = "无 root 时需在系统设置里给本应用「所有文件访问」权限，" +
+                    "否则容器内读 /sdcard 会报 Permission denied。" +
+                    (if (running) "\n容器正在运行，改动需重启容器生效。" else ""),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            )
+        }
+    }
+}
+
+/**
  * 共享临时目录开关卡。
  *
  * ## 为什么它单独一张卡而不是塞进存储管理

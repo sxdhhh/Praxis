@@ -100,6 +100,19 @@ fun TerminalSettingsScreen(
                     onCheckedChange = storage.onSharedTmpChange,
                 )
             }
+            // ── 手机存储（2026-12-27 新增）──
+            //
+            // 放在「临时目录」之后：两者都是「把宿主目录挂进容器」的开关，
+            // 语义相邻。但这个是用户最常要的（传文件进出容器），
+            // 说明里必须写清「挂在 /sdcard」。
+            item { SmallTitle("手机存储") }
+            item {
+                MountSdcardCard(
+                    enabled = storage.mountSdcard,
+                    running = storage.running,
+                    onCheckedChange = storage.onMountSdcardChange,
+                )
+            }
             item { SmallTitle("虚拟键盘") }
             item {
                 VirtualKeyboardCard(
@@ -244,10 +257,14 @@ data class TerminalStorageState(
     val busy: Boolean = false,
     val running: Boolean = false,
     val sharedTmp: Boolean = false,
+    /** 是否把手机共享存储（`/storage/emulated/0`）挂进容器到 `/sdcard`。 */
+    val mountSdcard: Boolean = false,
     val onRefreshUsage: () -> Unit = {},
     val onClearSharedTmp: () -> Unit = {},
     val onResetEnvironment: () -> Unit = {},
     val onSharedTmpChange: (Boolean) -> Unit = {},
+    /** 切换「挂载手机存储」开关。 */
+    val onMountSdcardChange: (Boolean) -> Unit = {},
     /**
      * 键帽标签。
      *

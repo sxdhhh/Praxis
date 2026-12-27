@@ -1177,6 +1177,18 @@ class SettingsRepository(
 
     /** 设置共享 tmp 开关。**改它需要重启容器才生效**（见 `LinuxEnvironment.sharedTmp`）。 */
     suspend fun setLinuxSharedTmp(enabled: Boolean) = put(KEY_LINUX_SHARED_TMP, enabled)
+    /**
+     * 是否把手机共享存储（`/storage/emulated/0`）挂进容器到 `/sdcard`。
+     *
+     * ## 为什么也要持久化
+     *
+     * 与 `linuxSharedTmp` 同一理由：它进 proot 的 `-b` / chroot 的 `mount --bind`
+     * 启动参数。留在内存里，重启 App 后开关回默认关闭，用户进容器
+     * `ls /sdcard` 空了会以为文件丢了。
+     */
+    val linuxMountSdcard: Flow<Boolean> = dataStore.data.map { it[KEY_LINUX_MOUNT_SDCARD] ?: false }
+    /** 设置手机存储挂载开关。**改它需要重启容器才生效**。 */
+    suspend fun setLinuxMountSdcard(enabled: Boolean) = put(KEY_LINUX_MOUNT_SDCARD, enabled)
 
     // ── 虚拟键盘布局（2026-10-23 新增）────────────────────────────
 
@@ -1555,6 +1567,7 @@ private val KEY_TERMINAL_BANNER = booleanPreferencesKey("terminal_show_banner")
  * 后来者以为「终端设置页里所有键都是 terminal_ 前缀」，从而在找它时找错地方。
  */
 private val KEY_LINUX_SHARED_TMP = booleanPreferencesKey("linux_shared_tmp")
+private val KEY_LINUX_MOUNT_SDCARD = booleanPreferencesKey("linux_mount_sdcard")
 
 /**
  * 自定义键帽标签（单个字符串，`\u0001` 分隔，拍平的 14 个）。
