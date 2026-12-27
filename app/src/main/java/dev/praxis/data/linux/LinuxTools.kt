@@ -184,6 +184,14 @@ class LinuxStatusTool(
                 appendLine("proot 二进制：" + if (status.prootAvailable) "就绪" else "缺失")
                 appendLine("rootfs：" + if (status.installed) "已安装" else "未安装")
                 appendLine("会话：" + if (status.running) "运行中" else "未运行")
+                // 真 root 模式：模型据此决定用 -sS 还是 -sT。
+                appendLine(
+                    "内核能力：" + if (status.realRoot) {
+                        "真 root（chroot，CapEff 满位）—— 抓包 / SYN 扫描 / TUN / netlink 可用"
+                    } else {
+                        "proot 伪 root（CapEff 0）—— 抓包 / SYN 扫描 / TUN / netlink 不可用"
+                    },
+                )
                 appendLine()
                 append(
                     when {

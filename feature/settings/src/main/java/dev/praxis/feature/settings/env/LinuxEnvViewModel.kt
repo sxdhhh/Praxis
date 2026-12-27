@@ -159,9 +159,40 @@ data class LinuxEnvUiState(
      * 而不是让用户以为改完就生效了却看不到变化。
      */
     val sharedTmp: Boolean = false,
+    /**
+     * 真 root 模式（内核级 chroot）的探测结果。
+     *
+     * ## 为什么初值是 `NoRoot` 而不是 `null`
+     *
+     * 界面要显示「能不能开真 root 模式」。用 `null` 表示「还没探过」会多出
+     * 第三种渲染状态（探测中 / 不可用 / 可用），而实际上「还没探」与
+     * 「不可用」给用户的信息是一样的：**现在别指望它**。探测是按钮触发的，
+     * 探完再翻。
+     */
+    val realRoot: dev.praxis.core.linux.RealRootState = dev.praxis.core.linux.RealRootState.NoRoot,
+    /** 是否正在探测（按钮要禁用并显示转圈）。 */
+    val detectingRealRoot: Boolean = false,
+    /**
+     * 用户是否启用了真 root 模式。
+     *
+     * ## 为什么它必须独立于 [realRoot]
+     *
+     * `realRoot` 是**事实**（设备能不能），这个是**意愿**（用户开没开）。
+     * 合在一起的话，用户关掉开关后下一次探测成功会把它自动打开 ——
+     * 那等于绕过了用户的决定。
+     */
+    val useRealRoot: Boolean = false,
 ) {
     /** 是否该禁止「安装」按钮。 */
     val canInstall: Boolean get() = prootAvailable && !busy
+    /**
+     * 真 root 模式当前是否**真正生效**。
+     *
+     * 三个条件都要满足：用户开了、设备探明可用。只看 [useRealRoot] 会让
+     * 界面对「开了但不可用」显示成生效 —— 用户以为能抓包，一跑就被拒。
+     */
+    val realRootActive: Boolean
+        get() = useRealRoot && realRoot == dev.praxis.core.linux.RealRootState.Available
 
     /**
      * 选中的发行版是否**已经是**共享 rootfs 的当前软件源。
@@ -300,6 +331,36 @@ interface LinuxEnvPort {
      */
     fun liveSession(env: LinuxEnvironment): LinuxEnvPort.SessionHandle? = null
 
+    /**
+     * 探测能不能开**真 root 模式**（内核级 chroot）。
+     *
+     * ## 为什么放在端口而不是让 ViewModel 自己判
+     *
+     * 判据是 `su -c id` + `chroot <root> /bin/sh -c echo …` —— 两者都要
+     * `ProcessBuilder`。`feature:settings` 是纯逻辑层，不碰 `Context`
+     * 也不该起进程（与 [exec] 同一条分层纪律）。
+     *
+     * 默认实现返回 [dev.praxis.core.linux.RealRootState.NoRoot]：假端口
+     * （单测）与未接入真 root 的构建都走这里，语义是「没有真 root」。
+     */
+    suspend fun detectRealRoot(env: LinuxEnvironment): dev.praxis.core.linux.RealRootState =
+        dev.praxis.core.linux.RealRootState.NoRoot
+
+    /**
+     * 在真 root 的 chroot 里执行一条命令。
+     *
+     * 仅当 [detectRealRoot] 返回 `Available` 时有意义；否则实现方应直接
+     * 返回失败结果而不是偷偷回落到 proot —— 回落会让「我以为开了真 root
+     * 模式」变成静默的假象，抓包照样失败却查不出为什么。
+     *
+     * 默认实现返回失败（假端口 / 未接入）。
+     */
+    suspend fun execAsRealRoot(
+        env: LinuxEnvironment,
+        command: String,
+        timeoutSeconds: Long = 30L * 60L,
+        onLine: (String) -> Unit,
+    ): Int = -1
 
     /** 启动一个长驻会话（交互 shell / sshd / frpc）。返回句柄，用于停止。 */
     suspend fun startSession(
@@ -898,6 +959,79 @@ class LinuxEnvViewModel(
                 _state.update { it.copy(busy = false) }
             }
         }
+    }
+
+    /**
+     * 探测设备能不能开**真 root 模式**（内核级 chroot）。
+     *
+     * ## 为什么探测完不自动打开开关
+     *
+     * 见 [LinuxEnvUiState.useRealRoot]：探测是「事实」，开关是「意愿」。
+     * 探测成功就把开关打开，等于替用户做了决定 —— 而真 root 模式下
+     * 容器有内核级能力（能改网络、能挂载），这该由用户明确同意。
+     *
+     * ## 为什么结果同时写日志
+     *
+     * 探测失败时最常见的原因是「SELinux 域不允许 chroot」，而那句话
+     * 只有日志里有（`RealRootChroot.detect` 的 Log.w）。界面上只显示
+     * 「不可用」，用户会以为是 root 没装好。
+     */
+    suspend fun detectRealRoot() {
+        if (_state.value.detectingRealRoot) return
+        _state.update { it.copy(detectingRealRoot = true) }
+        val env = envFor(_state.value.distro)
+        val state = runCatching { port.detectRealRoot(env) }
+            .getOrElse { dev.praxis.core.linux.RealRootState.NoRoot }
+        // 形态标记跟着探测结果走：它决定 `ContainerCapabilities.modelPromptHint`
+        // 给模型的是 proot 版还是 real-root 版说明。
+        applyRealRootShape(state)
+        publish(dev.praxis.core.linux.ChrootCommand.describe(state))
+        _state.update {
+            it.copy(
+                detectingRealRoot = false,
+                realRoot = state,
+                // 探测结果不再是 Available 时把开关也关掉：留着「开着」会让
+                // 界面说「已启用真 root 模式」而实际退回 proot。
+                useRealRoot = it.useRealRoot && state == dev.praxis.core.linux.RealRootState.Available,
+            )
+        }
+    }
+
+    /**
+     * 开关真 root 模式。
+     *
+     * ## 为什么只有 `Available` 才允许打开
+     *
+     * 允许在 `NoRoot` / `Blocked` 下打开，得到的是「界面说开了、实际没用」——
+     * 那种假象比直接不让点更糟：用户会以为抓包失败是别的原因。
+     */
+    fun setUseRealRoot(enabled: Boolean) {
+        val state = _state.value
+        if (enabled && state.realRoot != dev.praxis.core.linux.RealRootState.Available) {
+            publish(
+                "现在不能开真 root 模式：" +
+                    dev.praxis.core.linux.ChrootCommand.describe(state.realRoot),
+            )
+            return
+        }
+        _state.update { it.copy(useRealRoot = enabled) }
+        publish(
+            if (enabled) {
+                "已启用真 root 模式（chroot）：抓包 / SYN 扫描 / TUN 可用。"
+            } else {
+                "已退回 proot 模式：抓包 / SYN 扫描 / TUN 不可用。"
+            },
+        )
+    }
+
+    /** 探测后把**进程内形态标记**交给端口层写（那里与 `RealRootChroot` 共用一处）。 */
+    private fun applyRealRootShape(state: dev.praxis.core.linux.RealRootState) {
+        dev.praxis.core.linux.ContainerCapabilities.containerShape =
+            if (state == dev.praxis.core.linux.RealRootState.Available) {
+                dev.praxis.core.linux.ContainerShape.RealRoot
+            } else {
+                dev.praxis.core.linux.ContainerShape.Proot
+            }
     }
 
     /**

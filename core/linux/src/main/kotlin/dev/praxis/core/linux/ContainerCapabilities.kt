@@ -102,7 +102,6 @@ object ContainerCapabilities {
      * 用户花时间装包、报错、排查，最后发现是容器形态问题。
      */
     var containerShape: ContainerShape = ContainerShape.Proot
-
     /**
      * 给模型看的**能力边界说明**（拼进工具 description / system prompt）。
      *
@@ -118,16 +117,29 @@ object ContainerCapabilities {
      * 完整清单有 13 项、上千字，全部塞进 prompt 会挤占真正的上下文。
      * 这里只给**会改变模型行为**的三条：能用什么、不能用什么、
      * 不能用时该拿什么替代。
+     *
+     * ## 为什么真 root 模式下要给另一段
+     *
+     * 真 root（chroot）时上面那些「做不了」全都不成立。同一段说明原样给
+     * 模型，它会拒绝去跑用户明确要的抓包 —— 这是**说错话**，比不说更糟。
      */
     val modelPromptHint: String
-        get() = buildString {
-            append("你所在的 Linux 容器是 proot 伪 root（没有任何内核能力，uid 0 只是名义上的）。")
-            append("\n可用的做法：TCP connect 扫描（nmap -sT -Pn）、DNS 查询、")
-            append("HTTP(S) 客户端、ssh 登录与隧道、python/perl 脚本、apt 装包编译。")
-            append("\n做不了（别浪费轮次）：抓包（tcpdump/tshark 需 AF_PACKET）→ 报 Permission denied；")
-            append("SYN 扫描（nmap -sS）→ 读不到路由；原始 ICMP；建 TUN/VPN；")
-            append("ss/iptables（netlink 打不开）；无线监听/伪造热点；挂载与读宿主机 /data。")
-            append("\n要扫端口就用 nmap -sT -Pn；要抓包只能放弃。")
+        get() = when (containerShape) {
+            ContainerShape.Proot -> buildString {
+                append("你所在的 Linux 容器是 proot 伪 root（没有任何内核能力，uid 0 只是名义上的）。")
+                append("\n可用的做法：TCP connect 扫描（nmap -sT -Pn）、DNS 查询、")
+                append("HTTP(S) 客户端、ssh 登录与隧道、python/perl 脚本、apt 装包编译。")
+                append("\n做不了（别浪费轮次）：抓包（tcpdump/tshark 需 AF_PACKET）→ 报 Permission denied；")
+                append("SYN 扫描（nmap -sS）→ 读不到路由；原始 ICMP；建 TUN/VPN；")
+                append("ss/iptables（netlink 打不开）；无线监听/伪造热点；挂载与读宿主机 /data。")
+                append("\n要扫端口就用 nmap -sT -Pn；要抓包只能放弃。")
+            }
+            ContainerShape.RealRoot -> buildString {
+                append("你所在的 Linux 容器是**真 root 的 chroot**（容器内 CapEff 满位）。")
+                append("\n抓包（tcpdump/tshark）、SYN 扫描（nmap -sS）、原始 ICMP、")
+                append("TUN/VPN、netlink（ss/iptables）、挂载 都可用 —— 直接跑，不必绕。")
+                append("\n挂载与 /proc 由脚本自动 mount --bind，退出时自动卸载，无需你手动处理。")
+            }
         }
 }
 
@@ -154,7 +166,9 @@ data class CapabilityGroup(
 )
 
 /** 按工作类型分好的能力清单。 */
-fun containerCapabilityGroups(): List<CapabilityGroup> = listOf(
+fun containerCapabilityGroups(
+    shape: ContainerShape = ContainerCapabilities.containerShape,
+): List<CapabilityGroup> = listOf(
     CapabilityGroup(
         title = "能用",
         items = listOf(
@@ -257,4 +271,48 @@ fun containerCapabilityGroups(): List<CapabilityGroup> = listOf(
             ),
         ),
     ),
-)
+).let { groups ->
+        // 真 root（内核级 chroot）下上面那些 Blocked 全都不成立 ——
+        // CapEff 满位，AF_PACKET / SYN / TUN / netlink / mount 全都能做。
+        // 与其再写一份清单（两份会各自漂移），不如按形态**改写状态**，
+        // 清单文字仍然只有一处出处。
+        if (shape == ContainerShape.RealRoot) {
+            groups.map { g ->
+                g.copy(
+                    // 组名也要改：标题写着「做不了（容器形态限制）」而组内
+                    // 全是「可用」，比不改更让人困惑。
+                    title = if (g.title.startsWith("做不了")) "真 root 下也能做" else g.title,
+                    items = g.items.map(::unblockForRealRoot),
+                )
+            }
+        } else {
+            groups
+        }
+    }
+
+/**
+ * 真 root 下把一条能力从「做不了」翻成「可用」。
+ *
+ * ## 为什么只翻 Blocked，不动 NeedsPackage
+ *
+ * `NeedsPackage` 的语义是「**装了**就能用」—— 真 root 里依然要先装
+ * tcpdump、nmap，这条前提没有消失。只有 `Blocked`（结构性不可用）
+ * 会因拿到内核能力而解除。
+ *
+ * ## 为什么 detail 也要换掉
+ *
+ * proot 里的 detail 写的是「Permission denied」「读不到路由」这类**现象**。
+ * 真 root 下这些现象不存在，原样留着就是在说假话 —— 用户看到「做不了」
+ * 的说明却能用，会怀疑整块清单都不准。
+ */
+internal fun unblockForRealRoot(item: ContainerCapability): ContainerCapability =
+    if (item.status != CapabilityStatus.Blocked) {
+        item
+    } else {
+        item.copy(
+            status = CapabilityStatus.Available,
+            detail = "真 root 下可用（容器内 CapEff 满位）：" +
+                item.detail.substringBefore("；").removeSuffix("。"),
+            hint = null,
+        )
+    }

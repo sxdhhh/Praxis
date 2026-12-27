@@ -50,6 +50,19 @@ import kotlinx.coroutines.withContext
 class ProotEnvPort(private val context: Context) : LinuxEnvPort {
 
     /**
+     * 真 root chroot 的执行器（懒创建）。
+     *
+     * ## 为什么懒
+     *
+     * `RealRootChroot` 内部持有 `AndroidHostShellPort`，而后者存在意义就是
+     * 「跑 su」。绝大多数用户没有 root，也不开真 root 模式 —— 为他们在
+     * 启动时建一个只会用不到的端口是白花资源。
+     */
+    private val realRoot: RealRootChroot by lazy {
+        RealRootChroot(dev.praxis.data.shell.AndroidHostShellPort(context))
+    }
+
+    /**
      * 共享 rootfs 目录。
      *
      * ## 为什么不带发行版名（2026-10-22 改）
@@ -1368,6 +1381,41 @@ class ProotEnvPort(private val context: Context) : LinuxEnvPort {
             onLine("执行失败：${error.message ?: error::class.simpleName}")
             -1
         }
+    }
+
+    /** 真 root 模式的探测：`su -c id` → rootfs 有 shell → `chroot … echo 标记`。 */
+    override suspend fun detectRealRoot(env: LinuxEnvironment): dev.praxis.core.linux.RealRootState {
+        val state = realRoot.detect(env)
+        // 探测结果要写进进程内的形态标记：`ContainerCapabilities.modelPromptHint`
+        // 与界面上的能力清单都读它。不写的话探测完了界面还显示 proot，
+        // 模型也仍会按 proot 的边界拒绝抓包。
+        realRoot.applyShape(state)
+        return state
+    }
+
+    /**
+     * 真 root 模式执行一条命令。
+     *
+     * ## 为什么不在这里再探一次「有没有 root」
+     *
+     * 调用方（ViewModel）已经按 [detectRealRoot] 的结果决定走哪条路。
+     * 这里再探一次会让一次工具调用变成两次 `su`（用户要等两次授权弹窗）。
+     * 直接执行；失败时 [RealRootChroot.exec] 会带回来真实的 stderr。
+     */
+    override suspend fun execAsRealRoot(
+        env: LinuxEnvironment,
+        command: String,
+        timeoutSeconds: Long,
+        onLine: (String) -> Unit,
+    ): Int {
+        val result = realRoot.exec(env, command, timeoutSeconds)
+        // 逐行回调：与 proot 那条 exec 的 onLine 语义一致（UI 靠它刷日志）。
+        result.output.lineSequence().forEach { line -> if (line.isNotEmpty()) onLine(line) }
+        if (result.timedOut) {
+            onLine("[超时 ${timeoutSeconds}s，已终止]")
+            return TIMEOUT_EXIT_CODE
+        }
+        return result.exitCode
     }
 
     override suspend fun startSession(

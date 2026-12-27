@@ -68,6 +68,9 @@ fun LinuxEnvRoute(port: LinuxEnvPort, modifier: Modifier) {
         onInstallPackages = { ids -> viewModel.installPackages(ids) },
         // 日志清空：apt 输出很长，用户可能想清掉重看。
         onClearLog = { viewModel.clearLog() },
+        // 真 root 探测要跑 su，不能阻塞主线程 —— 用 scope 起协程。
+        onDetectRealRoot = { scope.launch { viewModel.detectRealRoot() } },
+        onToggleRealRoot = { enabled -> viewModel.setUseRealRoot(enabled) },
         modifier = modifier,
     )
 }

@@ -97,6 +97,8 @@ class CreateTerminalSessionTool(
               原始 ICMP、TUN/VPN、ss/iptables（netlink）、无线监听、挂载、
               读宿主机 /data。
             - 所以扫端口要用 `-sT -Pn`，不要用 `-sS`（报 failed to determine route）。
+            - 若用户已在设置页启用「真 root 模式」，上述限制全部解除：
+              抓包 / SYN 扫描 / TUN / netlink / 挂载都可直接跑。
         """.trimIndent(),
         parametersJson = """
             {"type":"object","properties":{

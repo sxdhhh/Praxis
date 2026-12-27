@@ -62,6 +62,11 @@ class LinuxToolPortImpl(
             prootAvailable = envPort.isProotAvailable(),
             installed = envPort.isInstalled(env),
             running = false,
+            // 读进程内形态标记：它是唯一真源，界面探测后写、这里读。
+            // 不在这里再跑一次 `su` —— status 是 Safe 工具、会被频繁调用，
+            // 每次都弹 root 授权会让用户以为工具在卡死。
+            realRoot = dev.praxis.core.linux.ContainerCapabilities.containerShape ==
+                dev.praxis.core.linux.ContainerShape.RealRoot,
         )
     }
 
@@ -125,12 +130,64 @@ class LinuxToolPortImpl(
         runCatching { envPort.repairPermissions(env) }
 
         execMutex.withLock {
-            execMutexGuard(
-                command = command,
+            // ## 真 root 模式走 chroot，其它仍走 proot
+            //
+            // 判据读进程内形态标记（界面探测后写的那个），不在这里重探 ——
+            // 重探就是每次执行多弹一次 root 授权。
+            val useRealRoot = dev.praxis.core.linux.ContainerCapabilities.containerShape ==
+                dev.praxis.core.linux.ContainerShape.RealRoot
+            if (useRealRoot) {
+                execAsRealRootGuard(command, env, timeoutSeconds)
+            } else {
+                execMutexGuard(
+                    command = command,
+                    env = env,
+                    timeoutSeconds = timeoutSeconds,
+                )
+            }
+        }
+    }
+
+    /**
+     * 真 root 模式执行（chroot）。
+     *
+     * ## 为什么输出要按 proot 那套格式收
+     *
+     * 两个模式的返回值交给同一个模型。若 chroot 这里少截几行、或少一个
+     * `timedOut` 标记，模型看到的「成功/失败」判断就不一样 —— 那会让
+     * 「同一个命令在 proot 里说成功、在 chroot 里说超时」这种诡异结论。
+     */
+    private suspend fun execAsRealRootGuard(
+        command: String,
+        env: dev.praxis.core.linux.LinuxEnvironment,
+        timeoutSeconds: Long,
+    ): LinuxExecResult {
+        var exit = -1
+        val lines = StringBuilder()
+        val ok = runCatching {
+            exit = envPort.execAsRealRoot(
                 env = env,
+                command = command,
                 timeoutSeconds = timeoutSeconds,
+                onLine = { line ->
+                    if (lines.length < LinuxToolPort.MAX_OUTPUT_CHARS * 2) {
+                        lines.append(line).append('\n')
+                    }
+                },
+            )
+        }.isSuccess
+        if (!ok) {
+            return LinuxExecResult(
+                exitCode = -1,
+                output = "真 root 模式执行失败（chroot 未启动或 su 授权被拒）。" +
+                    "可回到设置页重新检测真 root 状态。",
             )
         }
+        return LinuxExecResult(
+            exitCode = exit,
+            output = lines.toString().trimEnd(),
+            timedOut = exit == ProotEnvPort.TIMEOUT_EXIT_CODE,
+        )
     }
 
     /**

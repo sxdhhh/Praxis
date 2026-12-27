@@ -67,6 +67,16 @@ data class LinuxStatus(
     val installed: Boolean = false,
     /** 是否有活着的容器会话。 */
     val running: Boolean = false,
+    /**
+     * 真 root 模式（内核级 chroot）是否生效。
+     *
+     * ## 为什么放进 `LinuxStatus` 而不是让模型去猜
+     *
+     * 模型决定用 `-sS` 还是 `-sT` 时，唯一依据就是「有没有内核能力」。
+     * 不给它这个字段，它只能按 proot 的边界保守选择 —— 用户明明开了
+     * 真 root 模式，AI 还是说「做不了抓包」。
+     */
+    val realRoot: Boolean = false,
 ) {
     /** 能否立刻执行命令。 */
     val canRun: Boolean get() = prootAvailable && installed

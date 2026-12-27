@@ -113,6 +113,15 @@ fun LinuxEnvScreen(
 
     /** 清空日志（null = 不提供该动作）。 */
     onClearLog: (() -> Unit)? = null,
+    /**
+     * 检测设备有没有真 root（决定能不能开内核级 chroot 模式）。
+     *
+     * 默认空实现：与 [onInstallPackages] 同一理由 —— 这一页参数已很多，
+     * 加必填参数会让所有既有调用点同时编译失败。
+     */
+    onDetectRealRoot: () -> Unit = {},
+    /** 开关真 root 模式。 */
+    onToggleRealRoot: (Boolean) -> Unit = {},
 modifier: Modifier = Modifier,
 ) {
     SettingsList(modifier = modifier.fillMaxSize()) {
@@ -363,6 +372,24 @@ modifier: Modifier = Modifier,
         item { SmallTitle("容器能力") }
         item {
             CapabilityBoundaryCard(installed = state.installed)
+        }
+
+        // ── 真 root 模式（内核级 chroot）────────────────────────────
+        //
+        // 位置在「容器能力」之后：用户看到一堆「做不了」，紧接着就是
+        // 「这些能不能通过真 root 解除」—— 顺序就是他的疑问顺序。
+        //
+        // 这块自己也判 `installed`（未安装整块不渲染）。
+        item { SmallTitle("真 root 模式") }
+        item {
+            RealRootModeCard(
+                installed = state.installed,
+                state = state.realRoot,
+                detecting = state.detectingRealRoot,
+                enabled = state.useRealRoot,
+                onDetect = onDetectRealRoot,
+                onToggle = onToggleRealRoot,
+            )
         }
 
         // ── SSH ─────────────────────────────────────────────────────
