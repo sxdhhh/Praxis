@@ -24,7 +24,7 @@ class LinuxPackageGroupsTest {
     // ── 组定义 ────────────────────────────────────────────────
 
     @Test
-    fun `六组 id 唯一`() {
+    fun `七组 id 唯一`() {
         // 重复 id 会让 `filter { it.id in groupIds }` 命中两次，
         // 包名去重后不报错、但「选了一组装了两组」的语义是错的。
         val ids = BuiltInPackageGroups.map { it.id }

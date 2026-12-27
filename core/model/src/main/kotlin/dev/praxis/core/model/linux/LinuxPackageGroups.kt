@@ -106,6 +106,40 @@ val BuiltInPackageGroups: List<LinuxPackageGroup> = listOf(
             "curl", "wget", "unzip", "zip", "vim", "nano", "tree", "htop", "procps", "less",
         ),
     ),
+    /**
+     * 安全工具（2026-12-27 加）—— **只放 proot 里真能跑的**。
+     *
+     * ## 为什么单独一组、且刻意只有这五个
+     *
+     * 用户看到「Kali」就会想装 aircrack-ng / hashcat / metasploit。但 proot
+     * 拿不到 `CAP_NET_RAW`（见 `ContainerCapabilities`）：抓包、SYN 扫描、
+     * 监听模式、伪造热点全部会 `Permission denied`。
+     *
+     * 那一批「装了也起不来」的工具**不放进这里**，只放在[能力边界]里说明。
+     * 把它们做成可勾选的一键装，等于替用户制造一次必然失败。
+     *
+     * 这五个是实测**真的能用**的：
+     *
+     * | 包 | 为什么在 proot 里没问题 |
+     * |---|---|
+     * | `nmap` | 用 `-sT -Pn`（TCP connect），不需要 raw socket |
+     * | `netcat-openbsd` | 普通 TCP/UDP 连接 |
+     * | `dnsutils` | DNS 查询（dig/host/nslookup） |
+     * | `openssl` | TLS 调试 |
+     * | `whois` | 纯 TCP 43 端口查询 |
+     *
+     * ## 为什么不在组里写「**不能**装哪些」
+     *
+     * 组里的 `summary` 是用户勾选前读的那一行，只写「装了能做什么」。
+     * 「不能装什么」是能力边界那块的事 —— 两个地方各说一半会让人
+     * 两边都要读才能拼出全貌。
+     */
+    LinuxPackageGroup(
+        id = "security_tools",
+        title = "安全工具（proot 可用的）",
+        summary = "nmap(connect 扫描) / netcat / dig / openssl / whois",
+        packages = listOf("nmap", "netcat-openbsd", "dnsutils", "openssl", "whois"),
+    ),
 )
 
 /**

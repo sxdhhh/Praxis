@@ -88,6 +88,15 @@ class CreateTerminalSessionTool(
             同名会话已存在时直接返回它（幂等），不会重复创建。
             后续用 execute_in_terminal_session 在该会话里执行命令，
             目录 (cd) 与环境变量在多次调用之间会保留。
+
+            【容器能力边界】这个 shell 跑在 proot 伪 root 里（零内核能力，
+            uid 0 只是名义上的）：
+            - 能用：TCP 端口探测（nmap -sT -Pn）、DNS、curl/wget、ssh 与隧道、
+              python/perl、apt 装包编译。
+            - 不能用：抓包（tcpdump/tshark，需 AF_PACKET）、SYN 扫描（nmap -sS）、
+              原始 ICMP、TUN/VPN、ss/iptables（netlink）、无线监听、挂载、
+              读宿主机 /data。
+            - 所以扫端口要用 `-sT -Pn`，不要用 `-sS`（报 failed to determine route）。
         """.trimIndent(),
         parametersJson = """
             {"type":"object","properties":{

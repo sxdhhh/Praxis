@@ -354,6 +354,16 @@ modifier: Modifier = Modifier,
                 onInstallGroups = onInstallPackages,
             )
         }
+        // ── 容器能力边界 ────────────────────────────────────────────
+        //
+        // 位置在「软件包」之后：用户刚刚看到一堆可装的包，紧接着告诉他
+        // 「这些装了之后哪些真能跑」—— 顺序就是他的疑问顺序。
+        //
+        // 这一块也自己判 `installed`（未安装时整块不渲染）。
+        item { SmallTitle("容器能力") }
+        item {
+            CapabilityBoundaryCard(installed = state.installed)
+        }
 
         // ── SSH ─────────────────────────────────────────────────────
         item { SmallTitle("SSH 服务器") }
