@@ -1088,9 +1088,9 @@ fun ModelScreen(
                     TextField(
                         value = clientUaDraft,
                         onValueChange = { clientUaDraft = it },
+                        label = "User-Agent（留空 = 不伪装）",
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        placeholder = "留空 = 不伪装",
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
