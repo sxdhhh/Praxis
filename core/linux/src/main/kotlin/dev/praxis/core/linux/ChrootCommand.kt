@@ -230,8 +230,8 @@ object ChrootCommand {
         //
         // 权限：chroot 路径是 root 在跑，`/storage/emulated/0` 对 root 可读
         // （2026-12-27 真机实测 `ls` 正常）。不依赖 App 的「所有文件访问」授权。
-        if (env.mountSdcard && File(ProotCommand.SDCARD_HOST_PATH).isDirectory) {
-            targets += ProotCommand.SDCARD_HOST_PATH to "$root${ProotCommand.SDCARD_CONTAINER_PATH}"
+        if (env.mountSdcard && File(LinuxEnvironment.SDCARD_HOST_PATH).isDirectory) {
+            targets += LinuxEnvironment.SDCARD_HOST_PATH to "$root${LinuxEnvironment.SDCARD_CONTAINER_PATH}"
         }
         val mkdirs = targets.map { (_, container) -> listOf("mkdir", "-p", container) }
         val mounts = targets.map { (host, container) -> listOf("mount", "--bind", host, container) }

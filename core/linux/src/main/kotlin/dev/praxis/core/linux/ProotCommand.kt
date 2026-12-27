@@ -496,8 +496,8 @@ object ProotCommand {
         // ⚠️ 源路径用 `/storage/emulated/0` 而不是 `/sdcard`：后者在 Android
         // 上常是个符号链接，proot 对「bind 一个 symlink」的处理在不同版本
         // 上行为不一，直接用真实挂载点最稳。
-        if (env.mountSdcard && SDCARD_HOST_PATH.isDirectory) {
-            args += bind(SDCARD_HOST_PATH, SDCARD_CONTAINER_PATH)
+        if (env.mountSdcard && File(LinuxEnvironment.SDCARD_HOST_PATH).isDirectory) {
+            args += bind(LinuxEnvironment.SDCARD_HOST_PATH, LinuxEnvironment.SDCARD_CONTAINER_PATH)
         }
 
         extraBinds.forEach { spec ->
