@@ -127,6 +127,8 @@ class SettingsRepository(
             // 上限没必要管 —— 填 1e9 等于不限流，行为正确。
             requestLimitPerMinute = (prefs[KEY_REQUEST_LIMIT_RPM] ?: 0).coerceAtLeast(0),
             maxConcurrentRequests = (prefs[KEY_MAX_CONCURRENT] ?: 0).coerceAtLeast(0),
+            // UA 伪装不是敏感值（它本来就要明文发给上游），不加密。
+            clientUa = prefs[KEY_CLIENT_UA] ?: "",
         )
     }
 
@@ -154,6 +156,19 @@ class SettingsRepository(
     /** 最大并发请求数。0 = 不限。 */
     suspend fun setMaxConcurrentRequests(limit: Int) =
         put(KEY_MAX_CONCURRENT, limit.coerceAtLeast(0))
+    /**
+     * 设置客户端 UA 伪装。空串 = 不改（关闭伪装）。
+     *
+     * ## 为什么要过滤控制字符
+     *
+     * 这个值会原样成为 HTTP 请求头。含 CR/LF 就是**请求头注入** ——
+     * OkHttp 在 `header()` 时会拒绝这种值并抛 `IllegalArgumentException`，
+     * 那会让整个请求崩掉。在写入时就滤掉，比发送时才炸好。
+     */
+    suspend fun setClientUa(ua: String) {
+        val clean = ua.replace("\r", "").replace("\n", "").trim()
+        put(KEY_CLIENT_UA, clean)
+    }
 
 
     // ─────────────────────────────────────────────────────────────
@@ -1480,6 +1495,8 @@ private val KEY_REQUEST_LIMIT_RPM = intPreferencesKey("model_request_limit_rpm")
 
 /** 最大并发请求数。0 = 不限。 */
 private val KEY_MAX_CONCURRENT = intPreferencesKey("model_max_concurrent")
+/** 客户端 UA 伪装（明文：它本来就要发给上游）。空串 = 不改。 */
+private val KEY_CLIENT_UA = stringPreferencesKey("model_client_ua")
 /** 用户自定义系统提示词（原文，不 trim）。 */
 private val KEY_SYSTEM_PROMPT = stringPreferencesKey("system_prompt")
 

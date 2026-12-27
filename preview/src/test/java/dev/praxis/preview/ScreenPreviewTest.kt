@@ -142,12 +142,12 @@ class ScreenPreviewTest {
                 dev.praxis.feature.settings.ai.ModelScreen(
                     settings = sampleModelSettings(),
                     apiKeyMasked = "sk-••••••••••••••••3f2a",
-                    // onSave 是 12 个参数：baseUrl / model / modelIndex / apiKey /
+                    // onSave 是 13 个参数：baseUrl / model / modelIndex / apiKey /
                     // provider / temperature / contextLimit / compactThreshold /
                     // thinkingEffort / customHeaders / requestLimitPerMinute /
-                    // maxConcurrentRequests。多写一个下划线就会报
+                    // maxConcurrentRequests / clientUa。多写一个下划线就会报
                     // Argument type mismatch。
-                    onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                    onSave = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                 )
             }
         }

@@ -110,6 +110,14 @@ class GatewayProvider(
      */
     private val debugRawTraffic: Boolean = false,
     private val customHeaders: List<CustomHeader> = emptyList(),
+    /**
+     * 客户端 UA 伪装（设置页「客户端 UA 伪装」）。空串 = 不改。
+     *
+     * 与 [customHeaders] 的关系：这个值是**全局**的，会覆盖各内置家
+     * quirks 里带的 User-Agent（如 Cline 的 `Cline/3.0.62`）——
+     * 用户既然显式选了「伪装成 Codex」，就不该被某个家的默认 UA 盖回去。
+     */
+    private val clientUa: String = "",
     private val client: OkHttpClient = OkHttpClient(),
     /**
      * 这个账号该用哪个客户端（文档 §5.9：**每账号绑定出口**）。
@@ -327,8 +335,19 @@ class GatewayProvider(
             val urlSuffix = record?.urlSuffix?.takeIf { it.isNotBlank() }
                 ?: builtinQuirks.urlSuffix
             // 额外头**覆盖**用户自定义头（上游语义：同名覆盖默认头）。
-            val effectiveHeaders = customHeaders + extraHeaders.map { (name, value) ->
+            //
+            // 客户端 UA 伪装排在最末，并且要把前面已经存在的 User-Agent
+            // **剔掉** —— provider 那边是 `addHeader`（追加），留着会发出
+            // 两个 User-Agent，上游取第一个（也就是被覆盖掉的那个），
+            // 伪装就静默失效了。
+            val merged = customHeaders + extraHeaders.map { (name, value) ->
                 CustomHeader(name, value)
+            }
+            val effectiveHeaders = if (clientUa.isNotBlank()) {
+                merged.filterNot { it.first.equals("User-Agent", ignoreCase = true) } +
+                    CustomHeader("User-Agent", clientUa)
+            } else {
+                merged
             }
             val provider: dev.praxis.core.ai.AiProvider = when (protocol) {
                 dev.praxis.core.gateway.ProviderProtocol.AnthropicMessages ->

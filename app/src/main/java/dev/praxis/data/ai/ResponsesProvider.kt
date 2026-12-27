@@ -37,6 +37,8 @@ class ResponsesProvider(
     private val baseUrl: String,
     private val apiKey: String,
     private val customHeaders: List<CustomHeader> = emptyList(),
+    /** 客户端 UA 伪装（见 `ModelAdvancedSettings.clientUa`）。空串 = 不改。 */
+    private val clientUa: String = "",
     private val client: OkHttpClient = defaultClient(),
 ) : AiProvider {
 
@@ -50,12 +52,21 @@ class ResponsesProvider(
             .addHeader("Content-Type", "application/json")
             .addHeader("Accept", "text/event-stream")
             .apply {
+                // 客户端 UA 伪装（与 OpenAiCompatProvider 同一做法：header 替换）。
+                if (clientUa.isNotBlank()) {
+                    header("User-Agent", clientUa.replace("\r", "").replace("\n", "").trim())
+                }
                 // 鉴权头按协议来：Responses 与 Chat 是同一家的两个协议，都是 Bearer。
                 ProviderProtocols
                     .authHeaders(ProviderProtocol.Responses, apiKey)
                     .forEach { (name, value) -> addHeader(name, value) }
                 customHeaders.forEach { (name, value) ->
                     val trimmed = name.trim()
+                    // 伪装生效时跳过 User-Agent —— 否则 addHeader 会追加出
+                    // 第二个 User-Agent，上游取第一个（旧值），伪装静默失效。
+                    if (clientUa.isNotBlank() && trimmed.equals("User-Agent", ignoreCase = true)) {
+                        return@forEach
+                    }
                     if (trimmed.isNotEmpty()) {
                         addHeader(trimmed, value.replace("\r", "").replace("\n", "").trim())
                     }
@@ -63,7 +74,6 @@ class ResponsesProvider(
             }
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .build()
-
         val response: Response = try {
             client.newCall(httpRequest).execute()
         } catch (io: IOException) {

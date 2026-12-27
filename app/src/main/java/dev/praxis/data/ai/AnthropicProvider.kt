@@ -45,6 +45,8 @@ class AnthropicProvider(
     /** 给工具补 type:"custom"（上游 quirks.anthropicToolType，MiniMax 要求）。 */
     private val toolTypeCustom: Boolean = false,
     private val customHeaders: List<CustomHeader> = emptyList(),
+    /** 客户端 UA 伪装（见 `ModelAdvancedSettings.clientUa`）。空串 = 不改。 */
+    private val clientUa: String = "",
     private val client: OkHttpClient = defaultClient(),
 ) : AiProvider {
 
@@ -65,12 +67,21 @@ class AnthropicProvider(
             .addHeader("Content-Type", "application/json")
             .addHeader("Accept", "text/event-stream")
             .apply {
+                // 客户端 UA 伪装（与 OpenAiCompatProvider 同一做法：header 替换）。
+                if (clientUa.isNotBlank()) {
+                    header("User-Agent", clientUa.replace("\r", "").replace("\n", "").trim())
+                }
                 // 鉴权头按协议来：Anthropic 用 x-api-key + 版本头，Bearer 会被拒。
                 ProviderProtocols
                     .authHeaders(ProviderProtocol.AnthropicMessages, apiKey)
                     .forEach { (name, value) -> addHeader(name, value) }
                 customHeaders.forEach { (name, value) ->
                     val trimmed = name.trim()
+                    // 伪装生效时跳过 User-Agent —— 否则 addHeader 会追加出
+                    // 第二个 User-Agent，上游取第一个（旧值），伪装静默失效。
+                    if (clientUa.isNotBlank() && trimmed.equals("User-Agent", ignoreCase = true)) {
+                        return@forEach
+                    }
                     if (trimmed.isNotEmpty()) {
                         addHeader(trimmed, value.replace("\r", "").replace("\n", "").trim())
                     }
@@ -78,7 +89,6 @@ class AnthropicProvider(
             }
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .build()
-
         val response: Response = try {
             client.newCall(httpRequest).execute()
         } catch (io: IOException) {
@@ -90,7 +100,6 @@ class AnthropicProvider(
                 ),
             )
         }
-
         response.use { resp ->
             if (debug) {
                 dev.praxis.core.data.log.PraxisLogger.i(

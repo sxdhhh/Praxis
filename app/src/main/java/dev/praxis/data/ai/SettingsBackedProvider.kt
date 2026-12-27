@@ -196,6 +196,8 @@ class SettingsBackedProvider(
             apiKey = apiKey,
             // 自定义请求头：很多中转站靠这个标识账号/渠道，不传直接 401。
             customHeaders = advanced.customHeaders,
+            // 客户端 UA 伪装（设置页「客户端 UA 伪装」）。空串 = 不改。
+            clientUa = advanced.clientUa,
         )
         // temperature 必须在这里覆盖：`ChatRequest` 的默认值是写死的 0.7，
         // 而 `ChatViewModel` 构造 `ChatRequest` 时不带 temperature。

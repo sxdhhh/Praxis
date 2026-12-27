@@ -150,7 +150,7 @@ fun ModelRoute(
         },
         onSave = { baseUrl, model, modelIndex, apiKey, provider, temperature,
             contextLimit, compactThreshold, thinkingEffort,
-            customHeaders, requestLimitPerMinute, maxConcurrentRequests ->
+            customHeaders, requestLimitPerMinute, maxConcurrentRequests, clientUa ->
             scope.launch {
                 repository.setBaseUrl(baseUrl)
                 // 上下文三项一起写：它们决定进度条与压缩行为，
@@ -187,6 +187,8 @@ fun ModelRoute(
                 repository.setCustomHeaders(customHeaders)
                 repository.setRequestLimitPerMinute(requestLimitPerMinute)
                 repository.setMaxConcurrentRequests(maxConcurrentRequests)
+                // UA 伪装（空串 = 关闭）。与上面三项同一次保存里写。
+                repository.setClientUa(clientUa)
             }
         },
         onClearApiKey = {

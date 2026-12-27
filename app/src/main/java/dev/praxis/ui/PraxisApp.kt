@@ -92,6 +92,14 @@ fun PraxisApp(
     val keyboardLabels by settingsRepository.virtualKeyboardLabels.collectAsState(
         initial = dev.praxis.core.model.linux.VirtualKeyboardLayoutCodec.DEFAULT_LABELS,
     )
+    // 进阶配置（自定义请求头 + 请求队列 + 客户端 UA 伪装）。
+    //
+    // 网关的三处 GatewayProvider 构造要读它的 `clientUa`：网关走的是账号池
+    // 那条路，不经过 `SettingsBackedProvider`，所以在这里采一次再传进去 ——
+    // 否则「设置页开了 UA 伪装，走网关的请求没生效」。
+    val modelAdvancedSettings by settingsRepository.modelAdvancedSettings.collectAsState(
+        initial = dev.praxis.core.model.settings.ModelAdvancedSettings(),
+    )
     // ## 主题为什么**不在这里再采一次**（2026-10-23 修，启动二次闪的最后一个来源）
     //
     // 旧写法是：
@@ -1174,6 +1182,7 @@ fun PraxisApp(
             clientFor = { accountId ->
                 proxyResolver.clientFor(accountId) ?: gatewayHttpClient
             },
+            clientUa = modelAdvancedSettings.clientUa,
             client = gatewayHttpClient,
         )
     }
@@ -1489,6 +1498,7 @@ fun PraxisApp(
                             clientFor = { accountId ->
                                 proxyResolver.clientFor(accountId) ?: gatewayHttpClient
                             },
+                            clientUa = modelAdvancedSettings.clientUa,
                             client = gatewayHttpClient,
                             state = gatewayRouteState,
                         ),
@@ -1728,6 +1738,7 @@ fun PraxisApp(
                             clientFor = { accountId ->
                                 proxyResolver.clientFor(accountId) ?: gatewayHttpClient
                             },
+                            clientUa = modelAdvancedSettings.clientUa,
                             client = gatewayHttpClient,
                         ),
                     ),

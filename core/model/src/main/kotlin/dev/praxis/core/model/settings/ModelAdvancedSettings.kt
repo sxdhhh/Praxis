@@ -70,6 +70,26 @@ data class ModelAdvancedSettings(
      * 所以默认 0（不限）。用户明确知道自己在做什么时再填。
      */
     val maxConcurrentRequests: Int = 0,
+    /**
+     * 客户端 UA 伪装：出站 `User-Agent` 用这个值。空串 = 不改。
+     *
+     * ## 为什么独立一个字段，而不是塞进 [customHeaders]
+     *
+     * `customHeaders` 是用户手填的「额外请求头」，它**追加**（OkHttp 的
+     * `addHeader` 不覆盖）。用户已经在里面填了一条 `User-Agent` 时，
+     * 再追加一条会让请求带两个 User-Agent —— 上游怎么处理取决于实现，
+     * 多数取第一个（也就是用户的旧值），伪装就静默失效了。
+     *
+     * 独立字段后由 provider **显式替换**（`header` 而不是 `addHeader`），
+     * 语义明确：伪装生效时它就是唯一的 User-Agent。
+     *
+     * ## 为什么存文本而不是 [ClientUaPreset] 枚举名
+     *
+     * 预设只是「一键填入的起点」。用户可能想把 `Antigravity/4.3.0` 改成
+     * `4.4.0`（上游白名单通常只校验产品名，不校验版本号）。存文本才能
+     * 让改过的值保留下来；存枚举名会把改动丢掉。
+     */
+    val clientUa: String = "",
 ) {
     /**
      * 已配置（键非空白）的请求头条数。

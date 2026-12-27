@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,7 @@ import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import dev.praxis.core.model.settings.CustomHeader
+import dev.praxis.core.model.settings.ClientUaPreset
 import dev.praxis.core.model.settings.ModelAdvancedSettings
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.clickable
@@ -188,6 +190,8 @@ fun ModelScreen(
         requestLimitPerMinute: Int,
         /** 最大并发请求数。0 = 不限。 */
         maxConcurrentRequests: Int,
+        /** 客户端 UA 伪装。空串 = 不伪装。 */
+        clientUa: String,
     ) -> Unit,
     /**
      * 进阶配置（自定义请求头 + 请求队列）。
@@ -329,6 +333,10 @@ fun ModelScreen(
             }
         )
     }
+    // 客户端 UA 伪装草稿。空串 = 不伪装。
+    // `remember(advanced)` 让保存成功后草稿回到已保存值（同上面几组）。
+    var clientUaDraft by remember(advanced) { mutableStateOf(advanced.clientUa) }
+    var uaExpanded by remember { mutableStateOf(false) }
 
     // 地址被改过（与所选服务商的默认值不同）→ 标「已自定义」。
     // 这不是装饰：中转站用户改了地址后，需要确认"我确实覆盖了预设"。
@@ -353,6 +361,9 @@ fun ModelScreen(
             .filter { it.first.isNotEmpty() } != advanced.customHeaders ||
         (rpmDraft.toIntOrNull() ?: 0) != advanced.requestLimitPerMinute ||
         (concurrencyDraft.toIntOrNull() ?: 0) != advanced.maxConcurrentRequests ||
+        // UA 伪装也算改动：否则用户选了「伪装成 Codex」却看到按钮还是
+        // 「已保存」，以为没生效。
+        clientUaDraft.trim() != advanced.clientUa ||
         apiKey.isNotEmpty()
 
     // 本地推理（Ollama / LM Studio / llama.cpp）不需要 Key。
@@ -1024,6 +1035,85 @@ fun ModelScreen(
             }
         }
 
+        // ── 客户端 UA 伪装 ─────────────────────────────────────────────
+        //
+        // ## 为什么放在「自定义请求头」之前
+        //
+        // UA 伪装是**一条**请求头（User-Agent）的预设化，语义上比
+        // 「任意自定义头」更常用、更好懂。放在前面，用户先看到「一键伪装成
+        // Codex」，再看到「还有别的手填头」。反过来的话，看到一张空表单
+        // 就以为这就是全部，找不到伪装入口。
+        item {
+            SettingsSectionHeader(
+                icon = Icons.Outlined.Public,
+                title = "客户端 UA 伪装",
+                subtitle = "让上游把请求认成官方客户端（User-Agent）",
+            )
+        }
+        item {
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    // 预设下拉：选一个就把 UA 填进草稿（草稿仍可编辑）。
+                    val uaPresets = remember { ClientUaPreset.entries.toList() }
+                    val uaItems = remember(uaPresets) {
+                        uaPresets.map { DropdownItem(title = it.label) }
+                    }
+                    // 当前草稿匹配哪个预设？匹配不上（含用户改过版本号）= 自定义。
+                    val matchedPreset = ClientUaPreset.findByUa(clientUaDraft.trim())
+                    val selectedIndex = uaPresets.indexOf(matchedPreset ?: ClientUaPreset.Off)
+                        .coerceAtLeast(0)
+                    OverlaySpinnerPreference(
+                        items = uaItems,
+                        selectedIndex = selectedIndex,
+                        title = "伪装成",
+                        renderInRootScaffold = true,
+                        onSelectedIndexChange = { index ->
+                            uaPresets.getOrNull(index)?.let { preset ->
+                                clientUaDraft = preset.ua
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "出站 User-Agent 会替换成下面这串（不是追加）。空 = 不伪装。",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    // UA 文本：可编辑（预设只是起点，版本号可改）。
+                    TextField(
+                        value = clientUaDraft,
+                        onValueChange = { clientUaDraft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = "留空 = 不伪装",
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = if (ClientUaPreset.isCustom(clientUaDraft.trim())) {
+                            "当前是自定义 UA（不是任何预设）"
+                        } else if (clientUaDraft.isBlank()) {
+                            "未启用伪装（用系统默认 UA）"
+                        } else {
+                            "已匹配预设：" + (matchedPreset?.label ?: "")
+                        },
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "部分上游会按 UA 判定「是否官方客户端」，非官方会被拒" +
+                            "（如 workbuddy 的 11-128）。选了预设就发官方取值。",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+        }
         // ── 自定义请求头（1:1 对齐 Operit CustomHeadersSettingsSection）─────
         //
         // ## 为什么默认折叠
@@ -1033,7 +1123,7 @@ fun ModelScreen(
         item {
             SettingsSectionHeader(
                 icon = Icons.Outlined.Article,
-                title = "自定义请求头",
+title = "自定义请求头",
                 subtitle = "中转站或企业网关要求的额外 HTTP 头",
             )
         }
@@ -1232,6 +1322,8 @@ fun ModelScreen(
                                         .filter { it.first.isNotEmpty() },
                                     rpmDraft.toIntOrNull() ?: 0,
                                     concurrencyDraft.toIntOrNull() ?: 0,
+                                    // UA 伪装：传整串（空串 = 关闭）。
+                                    clientUaDraft.trim(),
                                 )
                                 // 保存后清空密钥草稿，避免它一直留在内存里。
                                 apiKey = ""

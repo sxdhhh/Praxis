@@ -77,6 +77,15 @@ class OpenAiCompatProvider(
     private val urlSuffix: String = "",
     private val customHeaders: List<dev.praxis.core.model.settings.CustomHeader> =
         emptyList(),
+    /**
+     * 客户端 UA 伪装（设置页「客户端 UA 伪装」）。
+     *
+     * 空串 = 不改（与没有这个功能之前完全一致）。
+     * 非空时用 `header()`（**替换**）而不是 `addHeader()`（追加）——
+     * 见 `ModelAdvancedSettings.clientUa` 的 KDoc：追加会让请求带两个
+     * User-Agent，上游取第一个，伪装静默失效。
+     */
+    private val clientUa: String = "",
     private val client: OkHttpClient = defaultClient(),
     private val json: Json = Json { ignoreUnknownKeys = true; isLenient = true },
 ) : AiProvider {
@@ -101,6 +110,21 @@ class OpenAiCompatProvider(
             .addHeader("Content-Type", "application/json")
             .addHeader("Accept", "text/event-stream")
             .apply {
+                // 客户端 UA 伪装：用 header() 替换（不是 addHeader 追加）。
+                //
+                // ## 伪装值优先于自定义头里的 User-Agent
+                //
+                // 两者都在「自定义请求头」区可填，语义会打架。定的是
+                // **伪装赢**：用户显式在「客户端 UA 伪装」里选了 Codex，
+                // 却因为早先随手在自定义头里填过一条 User-Agent 而发不出去，
+                // 那种「选了没反应」比「自定义头被覆盖」更难排查。
+                //
+                // 所以在下面的自定义头循环里会**跳过** User-Agent ——
+                // 否则 addHeader 会追加出第二个 User-Agent，上游取第一个
+                // （也就是伪装值之外的旧值），伪装静默失效。
+                if (clientUa.isNotBlank()) {
+                    header("User-Agent", clientUa.replace("\r", "").replace("\n", "").trim())
+                }
                 if (apiKey.isNotBlank()) addHeader("Authorization", "Bearer $apiKey")
                 // 用户自定义头（设置页可配）。
                 //
@@ -112,6 +136,10 @@ class OpenAiCompatProvider(
                 // 发得出去比「为了一个手误什么都不发」重要。
                 customHeaders.forEach { (name, value) ->
                     val n = name.trim()
+                    // 伪装生效时跳过 User-Agent（见上面那段：否则会出现两个）。
+                    if (clientUa.isNotBlank() && n.equals("User-Agent", ignoreCase = true)) {
+                        return@forEach
+                    }
                     if (isValidHeaderName(n)) {
                         // 值里的换行也必须去掉：HTTP 头值不允许 CR/LF，
                         // 而用户从别处粘贴时很容易带上。
